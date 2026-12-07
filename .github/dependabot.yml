@@ -10,6 +10,10 @@ updates:
     groups:
       npm-minor-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # drizzle-zod 0.8 needs the zod 4 migration (tracked in issue #96).
+      - dependency-name: drizzle-zod
+        versions: [">=0.8.0"]
 
   - package-ecosystem: github-actions
     directory: "/"
