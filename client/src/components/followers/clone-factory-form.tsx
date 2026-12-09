@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { z } from "zod/v4";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -51,7 +51,7 @@ export function CloneFactoryForm() {
     setValue,
     control,
     formState: { errors },
-  } = useForm<CloneFactoryFormValues>({
+  } = useForm<z.input<typeof cloneFactorySchema>, unknown, CloneFactoryFormValues>({
     resolver: zodResolver(cloneFactorySchema),
     defaultValues: {
       templateFollowerId: 0,

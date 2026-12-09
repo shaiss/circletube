@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { z } from "zod/v4";
 import { useQuery } from "@tanstack/react-query";
 import type { Circle, InsertLabTemplate } from "@shared/schema";
 import { LabTemplateData } from "./lab-template-selector";
@@ -148,7 +148,7 @@ const LabCreateWizard = ({
   // We'll use the Lab Circle Selector component instead of fetching circles here
   // The component itself handles data fetching
 
-  const form = useForm<LabFormValues>({
+  const form = useForm<z.input<typeof labSchema>, unknown, LabFormValues>({
     resolver: zodResolver(labSchema),
     defaultValues: {
       name: "",
@@ -259,7 +259,8 @@ const LabCreateWizard = ({
         setCurrentStep((prev) => prev + 1);
       } else {
         // This is the last step, submit the form manually
-        await onSubmit(currentValues);
+        // Steps are validated by hand above; values go to onSubmit as before.
+        await onSubmit(currentValues as LabFormValues);
       }
     } else {
       // Trigger validation to show errors

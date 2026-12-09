@@ -30,23 +30,19 @@ import {
   Sparkles,
   MoveHorizontal,
 } from "lucide-react";
-import { Lab, LabCircle } from "@shared/schema";
+import { Lab, LabCircle, insertPostSchema } from "@shared/schema";
+import type { z } from "zod/v4";
 import { Control } from "react-hook-form";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Separator } from "@/components/ui/separator";
 
-interface PostFormValues {
-  content: string;
-  circleId?: number;
-  labId?: number;
-  labExperiment?: boolean;
-  targetRole?: "control" | "treatment" | "observation" | "all";
-}
+type PostFormInput = z.input<typeof insertPostSchema>;
+type PostFormOutput = z.output<typeof insertPostSchema>;
 
 interface LabPostTargetingSelectorProps {
-  control: Control<PostFormValues>;
+  control: Control<PostFormInput, unknown, PostFormOutput>;
   circleId?: number;
   onChange?: (labId: number | undefined) => void;
 }
@@ -206,7 +202,7 @@ export function LabPostTargetingSelector({
               </TooltipProvider>
               <FormControl>
                 <Switch
-                  checked={field.value}
+                  checked={field.value ?? false}
                   onCheckedChange={(checked) => {
                     field.onChange(checked);
                     if (!checked) {

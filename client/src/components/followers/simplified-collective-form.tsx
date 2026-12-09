@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { z } from "zod/v4";
 import { useLocation } from "wouter";
 import { queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -38,13 +38,14 @@ const collectiveFormSchema = z.object({
 });
 
 export type CollectiveFormValues = z.infer<typeof collectiveFormSchema>;
+export type CollectiveFormInput = z.input<typeof collectiveFormSchema>;
 
 export function SimplifiedCollectiveForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
-  const defaultValues: Partial<CollectiveFormValues> = {
+  const defaultValues: Partial<CollectiveFormInput> = {
     collectiveName: "",
     personality: "",
     count: 5,
@@ -57,7 +58,7 @@ export function SimplifiedCollectiveForm() {
     generateDynamicAvatars: false
   };
 
-  const form = useForm<CollectiveFormValues>({
+  const form = useForm<CollectiveFormInput, unknown, CollectiveFormValues>({
     resolver: zodResolver(collectiveFormSchema),
     defaultValues
   });
@@ -168,7 +169,7 @@ export function SimplifiedCollectiveForm() {
             <BasicInfoSection control={form.control} />
             
             {/* Naming Options Section */}
-            <NamingOptionsSection control={form.control} namingOption={namingOption} />
+            <NamingOptionsSection control={form.control} namingOption={namingOption ?? "sequential"} />
             
             {/* Responsiveness Section */}
             <ResponsivenessSection control={form.control} form={form} />

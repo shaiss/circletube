@@ -3,10 +3,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Control } from "react-hook-form";
-import { CollectiveFormValues } from "../simplified-collective-form";
+import type { CollectiveFormInput, CollectiveFormValues } from "../simplified-collective-form";
 
 interface NamingOptionsSectionProps {
-  control: Control<CollectiveFormValues>;
+  control: Control<CollectiveFormInput, unknown, CollectiveFormValues>;
   namingOption: string;
 }
 

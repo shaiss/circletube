@@ -4,7 +4,7 @@
  */
 
 import { Response } from 'supertest';
-import { ZodSchema } from 'zod';
+import { ZodSchema } from 'zod/v4';
 
 /**
  * Validate response status code

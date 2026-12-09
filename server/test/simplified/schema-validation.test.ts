@@ -3,7 +3,7 @@
  * These tests don't require any external connections
  */
 
-import { z } from 'zod';
+import { z } from 'zod/v4';
 import * as schemas from '../schemas/test-schemas';
 
 describe('Schema Validation', () => {

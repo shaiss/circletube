@@ -4,7 +4,7 @@
  */
 
 import '@testing-library/jest-dom';
-import { ZodSchema } from 'zod';
+import { ZodSchema } from 'zod/v4';
 import { mockStorage } from './helpers/mock-storage';
 
 // Set up global test environment

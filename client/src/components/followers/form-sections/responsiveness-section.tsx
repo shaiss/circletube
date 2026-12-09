@@ -1,12 +1,12 @@
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { ResponsivenessCardSelector } from "../responsiveness-card-selector"; 
 import { Control, UseFormReturn } from "react-hook-form";
-import { CollectiveFormValues } from "../simplified-collective-form";
+import type { CollectiveFormInput, CollectiveFormValues } from "../simplified-collective-form";
 import { getDefaultDelay } from "../collective-create-form";
 
 interface ResponsivenessSectionProps {
-  control: Control<CollectiveFormValues>;
-  form: UseFormReturn<CollectiveFormValues>;
+  control: Control<CollectiveFormInput, unknown, CollectiveFormValues>;
+  form: UseFormReturn<CollectiveFormInput, unknown, CollectiveFormValues>;
 }
 
 export function ResponsivenessSection({ control, form }: ResponsivenessSectionProps) {
@@ -23,7 +23,7 @@ export function ResponsivenessSection({ control, form }: ResponsivenessSectionPr
             </FormDescription>
             <FormControl>
               <ResponsivenessCardSelector 
-                values={field.value} 
+                values={field.value ?? []} 
                 onChange={(values) => {
                   field.onChange(values);
                   // If there's at least one value selected, use the first one to set primary responsiveness
