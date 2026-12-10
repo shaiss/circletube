@@ -3,10 +3,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Slider } from "@/components/ui/slider";
 import { Control } from "react-hook-form";
-import { CollectiveFormValues } from "../simplified-collective-form";
+import type { CollectiveFormInput, CollectiveFormValues } from "../simplified-collective-form";
 
 interface BasicInfoSectionProps {
-  control: Control<CollectiveFormValues>;
+  control: Control<CollectiveFormInput, unknown, CollectiveFormValues>;
 }
 
 export function BasicInfoSection({ control }: BasicInfoSectionProps) {

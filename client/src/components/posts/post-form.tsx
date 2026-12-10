@@ -3,6 +3,7 @@ import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod/v4";
 import { insertPostSchema } from "@shared/schema";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -16,18 +17,11 @@ interface PostFormProps {
   defaultCircleId?: number;
 }
 
-interface PostFormValues {
-  content: string;
-  circleId?: number;
-  labId?: number;
-  labExperiment?: boolean;
-  targetRole?: "control" | "treatment" | "observation" | "all";
-}
 
 export function PostForm({ defaultCircleId }: PostFormProps) {
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
   
-  const form = useForm<PostFormValues>({
+  const form = useForm<z.input<typeof insertPostSchema>, unknown, z.output<typeof insertPostSchema>>({
     resolver: zodResolver(insertPostSchema),
     defaultValues: {
       content: "",
@@ -38,7 +32,7 @@ export function PostForm({ defaultCircleId }: PostFormProps) {
   });
 
   const createPostMutation = useMutation({
-    mutationFn: async (data: PostFormValues) => {
+    mutationFn: async (data: z.output<typeof insertPostSchema>) => {
       // Create the post data
       const postData: any = {
         content: data.content,

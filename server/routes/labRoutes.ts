@@ -50,7 +50,7 @@ router.post('/', requireAuth, async (req, res) => {
     if (!parsedData.success) {
       return res.status(400).json({ 
         message: "Invalid lab data", 
-        errors: parsedData.error.errors 
+        errors: parsedData.error.issues 
       });
     }
     
@@ -81,7 +81,7 @@ router.post('/circles', requireAuth, async (req, res) => {
     if (!parsedLabData.success) {
       return res.status(400).json({ 
         message: "Invalid lab data", 
-        errors: parsedLabData.error.errors 
+        errors: parsedLabData.error.issues 
       });
     }
     
@@ -576,7 +576,7 @@ router.post('/:id/content', requireAuth, async (req, res) => {
     if (!parsedData.success) {
       return res.status(400).json({ 
         message: "Invalid content data", 
-        errors: parsedData.error.errors 
+        errors: parsedData.error.issues 
       });
     }
 

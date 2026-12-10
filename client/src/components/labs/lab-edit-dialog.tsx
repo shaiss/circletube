@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { z } from "zod/v4";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { 
@@ -67,7 +67,7 @@ const LabEditDialog = ({ lab, open, onOpenChange, onUpdate }: LabEditDialogProps
   const [activeTab, setActiveTab] = useState("basic");
 
   // Initialize the form with existing lab data
-  const form = useForm<z.infer<typeof editLabSchema>>({
+  const form = useForm<z.input<typeof editLabSchema>, unknown, z.infer<typeof editLabSchema>>({
     resolver: zodResolver(editLabSchema),
     defaultValues: {
       name: lab.name,

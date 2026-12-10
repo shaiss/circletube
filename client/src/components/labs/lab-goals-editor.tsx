@@ -46,7 +46,7 @@ import {
 } from "@/components/ui/select";
 import { TrashIcon, PlusCircle, SparklesIcon } from "lucide-react";
 import { useForm, useFieldArray } from "react-hook-form";
-import { z } from "zod";
+import { z } from "zod/v4";
 import { zodResolver } from "@hookform/resolvers/zod";
 import LabTemplateSelector from "./lab-template-selector";
 import { useToast } from "@/hooks/use-toast";
@@ -90,7 +90,7 @@ const LabGoalsEditor: React.FC<LabGoalsEditorProps> = ({ lab, onUpdate }) => {
   })) || [];
 
   // Initialize form with current lab data
-  const form = useForm<FormValues>({
+  const form = useForm<z.input<typeof formSchema>, unknown, FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       goals: lab.goals || "",

@@ -3,7 +3,7 @@
  * Zod schemas for validating API responses
  */
 
-import { z } from 'zod';
+import { z } from 'zod/v4';
 
 /**
  * Base response schema with common fields
@@ -20,7 +20,7 @@ export const userResponseSchema = baseResponseSchema.extend({
   avatarUrl: z.string().nullable(),
   bio: z.string().nullable(),
   createdAt: z.string().or(z.date()).nullable()
-}).omit({ password: true });
+});
 
 /**
  * Post response schema
@@ -113,7 +113,7 @@ export const labResponseSchema = baseResponseSchema.extend({
   description: z.string().nullable(),
   status: z.enum(['draft', 'active', 'completed', 'archived']),
   goals: z.string().nullable(),
-  successMetrics: z.record(z.string()).nullable(),
+  successMetrics: z.record(z.string(), z.string()).nullable(),
   createdAt: z.string().or(z.date()).nullable(),
   updatedAt: z.string().or(z.date()).nullable(),
   completedAt: z.string().or(z.date()).nullable()
