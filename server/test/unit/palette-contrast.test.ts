@@ -22,6 +22,18 @@ const css = fs.readFileSync(path.join(root, "client/src/index.css"), "utf8");
 const html = fs.readFileSync(path.join(root, "client/index.html"), "utf8");
 const tailwind = fs.readFileSync(path.join(root, "tailwind.config.ts"), "utf8");
 
+/** Opening tag of an inline (non-module, no src) script, any case, attributes allowed. */
+const INLINE_SCRIPT_OPEN = /<script(?![^>]*\bsrc\s*=)[^>]*>/i;
+
+/** Body of the first inline script in an HTML document. */
+function inlineScript(source: string): string {
+  const open = INLINE_SCRIPT_OPEN.exec(source);
+  if (!open) return "";
+  const start = open.index + open[0].length;
+  const end = source.slice(start).search(/<\/script\s*>/i);
+  return end < 0 ? "" : source.slice(start, start + end);
+}
+
 type Rgb = [number, number, number];
 
 /** Declarations of the first rule whose selector list contains `needle`. */
@@ -88,6 +100,10 @@ describe("palette CSS contrast (WCAG 2.x)", () => {
   it("defines exactly the registered palettes and the role-label tint alpha is 16%", () => {
     const ids = [...css.matchAll(/:root\[data-palette="([\w-]+)"\]/g)].map((m) => m[1]);
     expect([...new Set(ids)].sort()).toEqual(PALETTES.map((p) => p.id).sort());
+    // A duplicated selector would let a later rule override tokens without being checked
+    // (tokensFor reads the first matching rule, the browser applies the last).
+    expect(ids.length).toBe(new Set(ids).size);
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
     expect(alpha).toBe(0.16);
   });
 
@@ -196,7 +212,7 @@ describe("palette registry and pre-hydration script", () => {
   });
 
   it("index.html script mirrors the registry ids, storage key and fallbacks", () => {
-    const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? "";
+    const script = inlineScript(html);
     const ids = JSON.parse(script.match(/var ids = (\[[^\]]*\])/)?.[1] ?? "[]");
     expect(ids).toEqual(PALETTES.map((p) => p.id));
     expect(script).toContain(`var key = "${PALETTE_STORAGE_KEY}"`);
@@ -204,7 +220,8 @@ describe("palette registry and pre-hydration script", () => {
     expect(script).toContain(`pick === "${OS_DARK_PALETTE}"`);
     expect(script).toContain("prefers-color-scheme: dark");
     // The script must run before the app bundle.
-    expect(html.indexOf("<script>")).toBeLessThan(html.indexOf('type="module"'));
+    expect(html.search(INLINE_SCRIPT_OPEN)).toBeGreaterThanOrEqual(0);
+    expect(html.search(INLINE_SCRIPT_OPEN)).toBeLessThan(html.indexOf('type="module"'));
   });
 
   it("an explicit pick beats the OS; no pick follows the OS", () => {
@@ -242,5 +259,66 @@ describe("palette registry and pre-hydration script", () => {
     expect(readStoredPalette(broken)).toBeNull();
     expect(() => writeStoredPalette("ink-dark", broken)).not.toThrow();
     expect(readStoredPalette(null)).toBeNull();
+  });
+});
+
+describe("pre-hydration script behavior", () => {
+  type Run = { palette: string | null; dark: boolean };
+
+  /** Evaluate the inline script from client/index.html against stubbed browser globals. */
+  function runInlineScript(stored: string | null, prefersDark: boolean, storageThrows = false): Run {
+    const attrs: Record<string, string> = {};
+    const classes = new Set<string>();
+    const documentStub = {
+      documentElement: {
+        setAttribute: (name: string, value: string) => void (attrs[name] = value),
+        classList: { add: (name: string) => void classes.add(name) },
+      },
+    };
+    const windowStub = {
+      localStorage: {
+        getItem: () => {
+          if (storageThrows) throw new Error("blocked");
+          return stored;
+        },
+      },
+      matchMedia: (query: string) => ({ matches: prefersDark && query.includes("dark") }),
+    };
+    // eslint-disable-next-line no-new-func
+    new Function("window", "document", inlineScript(html))(windowStub, documentStub);
+    return { palette: attrs["data-palette"] ?? null, dark: classes.has("dark") };
+  }
+
+  it.each(PALETTES.map((p) => p.id))("a stored valid id %s is applied whatever the OS says", (id) => {
+    for (const prefersDark of [false, true]) {
+      const r = runInlineScript(id, prefersDark);
+      expect(r.palette).toBe(id);
+      expect(r.dark).toBe(id === "ink-dark");
+      // Same result as the runtime resolver.
+      expect(r.palette).toBe(resolvePalette(id, prefersDark));
+    }
+  });
+
+  it("an invalid or missing stored id is ignored and the OS decides", () => {
+    for (const stored of [null, "", "not-a-palette", "<b>"]) {
+      expect(runInlineScript(stored, true).palette).toBe("ink-dark");
+      expect(runInlineScript(stored, true).dark).toBe(true);
+      expect(runInlineScript(stored, false).palette).toBe("ink-copper");
+      expect(runInlineScript(stored, false).dark).toBe(false);
+    }
+  });
+
+  it("Ink Dark follows an OS dark preference when nothing is stored", () => {
+    expect(runInlineScript(null, true)).toEqual({ palette: "ink-dark", dark: true });
+  });
+
+  it("an explicit light pick wins over an OS dark preference", () => {
+    expect(runInlineScript("linen-terracotta", true)).toEqual({ palette: "linen-terracotta", dark: false });
+    expect(runInlineScript("ink-copper", true)).toEqual({ palette: "ink-copper", dark: false });
+  });
+
+  it("blocked storage falls back to the OS without throwing", () => {
+    expect(runInlineScript(null, true, true).palette).toBe("ink-dark");
+    expect(runInlineScript(null, false, true).palette).toBe("ink-copper");
   });
 });
