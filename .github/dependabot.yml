@@ -10,11 +10,6 @@ updates:
     groups:
       npm-minor-patch:
         update-types: ["minor", "patch"]
-    ignore:
-      # We use zod/v4 imports on zod 3.x (issue #96). A real zod 4 bump gets
-      # its own PR, so hold zod 4 here.
-      - dependency-name: zod
-        versions: [">=4.0.0"]
 
   - package-ecosystem: github-actions
     directory: "/"
