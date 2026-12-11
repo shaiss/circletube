@@ -1,0 +1,92 @@
+import {
+  createContext,
+  ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import {
+  PALETTE_STORAGE_KEY,
+  PaletteId,
+  applyPalette,
+  readStoredPalette,
+  resolvePalette,
+  writeStoredPalette,
+} from "@/lib/palettes";
+
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+function osPrefersDark(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia(DARK_QUERY).matches
+    : false;
+}
+
+type PaletteContextType = {
+  /** The palette currently applied (the explicit pick, or the OS fallback). */
+  palette: PaletteId;
+  /** The user's explicit pick, or null while following the OS. */
+  explicitPalette: PaletteId | null;
+  /** Pick a palette. An explicit pick always wins over the OS and is saved in localStorage. */
+  setPalette: (id: PaletteId) => void;
+  /** Forget the pick and follow the OS color scheme again. */
+  resetPalette: () => void;
+};
+
+const PaletteContext = createContext<PaletteContextType | null>(null);
+
+export function PaletteProvider({ children }: { children: ReactNode }) {
+  const [explicitPalette, setExplicit] = useState<PaletteId | null>(() => readStoredPalette());
+  const [prefersDark, setPrefersDark] = useState<boolean>(() => osPrefersDark());
+
+  const palette = resolvePalette(explicitPalette, prefersDark);
+
+  // Keep <html> in step with the resolved palette. The inline script in index.html
+  // already did this before first paint; this covers later changes.
+  useEffect(() => {
+    applyPalette(palette);
+  }, [palette]);
+
+  // Follow live OS changes (only matters while there is no explicit pick).
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mql = window.matchMedia(DARK_QUERY);
+    const onChange = (e: MediaQueryListEvent) => setPrefersDark(e.matches);
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
+
+  // Pick up a choice made in another tab.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === PALETTE_STORAGE_KEY) setExplicit(readStoredPalette());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const setPalette = useCallback((id: PaletteId) => {
+    writeStoredPalette(id);
+    setExplicit(id);
+  }, []);
+
+  const resetPalette = useCallback(() => {
+    writeStoredPalette(null);
+    setExplicit(null);
+  }, []);
+
+  const value = useMemo(
+    () => ({ palette, explicitPalette, setPalette, resetPalette }),
+    [palette, explicitPalette, setPalette, resetPalette],
+  );
+
+  return <PaletteContext.Provider value={value}>{children}</PaletteContext.Provider>;
+}
+
+export function usePalette(): PaletteContextType {
+  const ctx = useContext(PaletteContext);
+  if (!ctx) throw new Error("usePalette must be used within a PaletteProvider");
+  return ctx;
+}

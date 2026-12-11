@@ -17,6 +17,7 @@ import { createWebSocket, closeWebSocket } from "@/lib/websocket";
 import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { TourProvider } from "@/components/tour/tour-context";
+import { PaletteProvider } from "@/hooks/use-palette";
 
 function Router() {
   return (
@@ -98,13 +99,15 @@ function MainApp() {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <TourProvider>
-          <MainApp />
-        </TourProvider>
-      </AuthProvider>
-    </QueryClientProvider>
+    <PaletteProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <TourProvider>
+            <MainApp />
+          </TourProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </PaletteProvider>
   );
 }
 
