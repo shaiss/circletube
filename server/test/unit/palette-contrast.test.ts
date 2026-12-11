@@ -152,6 +152,18 @@ describe("palette CSS contrast (WCAG 2.x)", () => {
       expect(ratio(c("ring"), c("card"))).toBeGreaterThanOrEqual(AA_UI);
     });
 
+    it("pins the Linen text-safe primary to #A04925", () => {
+      if (id === "linen-terracotta") expect(toHex(hslToRgb(t["primary-text"]))).toBe("#A04925");
+    });
+
+    it.each([0.05, 0.1])("text-safe primary passes AA on a primary tint of %s over background and card", (a) => {
+      // e.g. the nav avatar initial: text-primary-text on bg-primary/5.
+      for (const base of ["background", "card"]) {
+        const tint = over(c("primary"), c(base), a);
+        expect(ratio(c("primary-text"), tint)).toBeGreaterThanOrEqual(AA_TEXT);
+      }
+    });
+
     it.each([1, 2, 3])("role label %i text passes AA on its tint over card and background", (n) => {
       const ring = c(`follower-ring-${n}`);
       const fg = c(`flair-fg-${n}`);
