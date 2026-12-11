@@ -3,8 +3,6 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
-    <title>CircleTube</title>
     <script>
       // Pre-hydration palette: runs before first paint so there is no flash.
       // Keep ids, key and fallback in sync with client/src/lib/palettes.ts (a jest test checks).
@@ -23,6 +21,8 @@
         } catch (e) {}
       })();
     </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title>CircleTube</title>
   </head>
   <body>
     <div id="root"></div>
