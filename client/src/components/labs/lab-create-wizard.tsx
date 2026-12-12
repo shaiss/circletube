@@ -388,7 +388,7 @@ const LabCreateWizard = ({
                 key={index} 
                 className={`text-center px-2 ${
                   index === currentStep 
-                    ? "text-primary" 
+                    ? "text-primary-text" 
                     : index < currentStep 
                       ? "text-muted-foreground" 
                       : "text-muted-foreground/50"
@@ -399,7 +399,7 @@ const LabCreateWizard = ({
                     index === currentStep 
                       ? "bg-primary text-primary-foreground" 
                       : index < currentStep 
-                        ? "bg-primary/20 text-primary" 
+                        ? "bg-primary/20 text-primary-text" 
                         : "bg-muted text-muted-foreground"
                   }`}>
                     {index + 1}

@@ -161,7 +161,7 @@ const LabCircleSelector: React.FC<LabCircleSelectorProps> = ({
           selectedCircleData.map((circle) => (
             <div 
               key={circle.id} 
-              className="flex items-center gap-1 bg-primary/10 text-primary rounded-full px-3 py-1 text-sm"
+              className="flex items-center gap-1 bg-primary/10 text-primary-text rounded-full px-3 py-1 text-sm"
             >
               <span>{circle.name}</span>
               <Badge variant="secondary" className={`ml-1 text-xs ${getRoleBadgeStyles(circle.role as "control" | "treatment")}`}>
