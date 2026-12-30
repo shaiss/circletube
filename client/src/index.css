@@ -27,6 +27,7 @@
 }
 
 /* Ink & Copper (default) */
+[data-palette-swatch="ink-copper"],
 :root,
 :root[data-palette="ink-copper"] {
   color-scheme: light;
@@ -72,6 +73,7 @@
 }
 
 /* Linen & Terracotta */
+[data-palette-swatch="linen-terracotta"],
 :root[data-palette="linen-terracotta"] {
   color-scheme: light;
   --background: 36.9 35.1% 92.7%; /* #F3EEE6 */
@@ -116,6 +118,7 @@
 }
 
 /* Forest & Clay */
+[data-palette-swatch="forest-clay"],
 :root[data-palette="forest-clay"] {
   color-scheme: light;
   --background: 90 14.3% 94.5%; /* #F1F3EF */
@@ -160,6 +163,7 @@
 }
 
 /* Ember on Cool Gray */
+[data-palette-swatch="ember-cool-gray"],
 :root[data-palette="ember-cool-gray"] {
   color-scheme: light;
   --background: 220 20% 97%; /* #F6F7F9 */
@@ -204,6 +208,7 @@
 }
 
 /* Ink Dark */
+[data-palette-swatch="ink-dark"],
 :root[data-palette="ink-dark"] {
   color-scheme: dark;
   --background: 225.9 36.2% 9.2%; /* #0F1320 */

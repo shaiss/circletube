@@ -64,16 +64,22 @@ export function readStoredPalette(storage: StorageLike | null = defaultStorage()
   }
 }
 
-/** Persist an explicit pick, or clear it with null so the OS fallback applies again. */
+/**
+ * Persist an explicit pick, or clear it with null so the OS fallback applies again.
+ * Returns whether the change was stored.
+ */
 export function writeStoredPalette(
   id: PaletteId | null,
   storage: StorageLike | null = defaultStorage(),
-): void {
+): boolean {
   try {
-    if (id === null) storage?.removeItem(PALETTE_STORAGE_KEY);
-    else storage?.setItem(PALETTE_STORAGE_KEY, id);
+    if (!storage) return false;
+    if (id === null) storage.removeItem(PALETTE_STORAGE_KEY);
+    else storage.setItem(PALETTE_STORAGE_KEY, id);
+    return true;
   } catch {
     // Persisting is best-effort; the palette still applies for this page load.
+    return false;
   }
 }
 

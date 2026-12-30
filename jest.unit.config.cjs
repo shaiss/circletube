@@ -19,9 +19,11 @@ module.exports = {
     "<rootDir>/server/test/unit/mint-rate-limit-prune.test.ts",
     "<rootDir>/server/test/unit/session-scoped-queries.test.ts",
     "<rootDir>/server/test/unit/palette-contrast.test.ts",
+    "<rootDir>/server/test/unit/palette-picker.test.ts",
   ],
   moduleNameMapper: {
     "^@shared/(.*)$": "<rootDir>/shared/$1",
+    "^@/(.*)$": "<rootDir>/client/src/$1",
   },
   transform: {
     "^.+\\.tsx?$": [
@@ -30,6 +32,7 @@ module.exports = {
         diagnostics: false,
         tsconfig: {
           module: "commonjs",
+          jsx: "react-jsx",
           esModuleInterop: true,
           strict: true,
           skipLibCheck: true,

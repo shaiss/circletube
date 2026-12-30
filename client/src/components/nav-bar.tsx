@@ -10,6 +10,7 @@ import {
   Circle,
   MessageCircle,
   Loader2,
+  Palette,
   Beaker
 } from "lucide-react";
 import { useTour } from "@/components/tour/tour-context";
@@ -23,8 +24,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { PALETTE_MENU_ITEM_FOCUS, PaletteDialog } from "@/components/palette-picker";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useCallback } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Circle as CircleType } from "@shared/schema";
 
@@ -83,6 +85,9 @@ export function NavBar() {
   const { startTour } = useTour();
   const isMobile = useIsMobile();
   const queryClient = useQueryClient();
+  const [paletteDialogOpen, setPaletteDialogOpen] = useState(false);
+  const paletteDialogRequested = useRef(false);
+  const userMenuTriggerRef = useRef<HTMLButtonElement>(null);
 
   return (
     <nav className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
@@ -182,7 +187,7 @@ export function NavBar() {
           {/* User Menu */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="h-9 w-9 p-0 rounded-full">
+              <Button ref={userMenuTriggerRef} variant="ghost" className="h-9 w-9 p-0 rounded-full" aria-label="User menu">
                 <Avatar className="h-9 w-9 border border-primary/10">
                   <AvatarFallback className="bg-primary/5 text-primary-text">
                     {user?.username.charAt(0).toUpperCase()}
@@ -190,7 +195,17 @@ export function NavBar() {
                 </Avatar>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuContent
+              align="end"
+              className="w-56"
+              onCloseAutoFocus={(event) => {
+                // The palette dialog takes focus and returns it to this trigger when closed.
+                if (paletteDialogRequested.current) {
+                  paletteDialogRequested.current = false;
+                  event.preventDefault();
+                }
+              }}
+            >
               <DropdownMenuLabel>My Account</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
@@ -209,6 +224,20 @@ export function NavBar() {
                   </div>
                 </Link>
               </DropdownMenuItem>
+              <DropdownMenuItem
+                data-testid="palette-menu-trigger"
+                aria-haspopup="dialog"
+                className={PALETTE_MENU_ITEM_FOCUS}
+                onSelect={() => {
+                  paletteDialogRequested.current = true;
+                  setPaletteDialogOpen(true);
+                }}
+              >
+                <div className="flex items-center">
+                  <Palette aria-hidden="true" className="mr-2 h-4 w-4" />
+                  <span>Color palette</span>
+                </div>
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => logoutMutation.mutate()}>
                 <LogOut className="mr-2 h-4 w-4" />
@@ -216,6 +245,11 @@ export function NavBar() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <PaletteDialog
+            open={paletteDialogOpen}
+            onOpenChange={setPaletteDialogOpen}
+            returnFocusRef={userMenuTriggerRef}
+          />
         </div>
       </div>
     </nav>
