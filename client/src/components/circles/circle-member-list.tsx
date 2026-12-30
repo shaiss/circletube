@@ -76,7 +76,7 @@ export function CircleMemberList({ members, circleId, isOwner }: CircleMemberLis
                             userId: member.userId 
                           })
                         }
-                        className="bg-destructive hover:bg-destructive/90"
+                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                       >
                         Deactivate
                       </AlertDialogAction>

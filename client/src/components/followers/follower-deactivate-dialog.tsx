@@ -43,8 +43,8 @@ export function FollowerDeactivateDialog({ trigger, follower, onToggleActive, is
           <AlertDialogAction
             onClick={() => onToggleActive(follower.id)}
             className={cn(
-              "bg-destructive hover:bg-destructive/90",
-              !follower.active && "bg-primary hover:bg-primary/90"
+              "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+              !follower.active && "bg-primary text-primary-foreground hover:bg-primary/90"
             )}
           >
             {isUpdating ? (

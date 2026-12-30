@@ -67,7 +67,7 @@ export function LabResultsTab({ lab }: LabResultsTabProps) {
                       </p>
                       <div className="flex flex-col gap-2 max-w-md">
                         {/* Cache checking step */}
-                        <div className={`flex items-center gap-2 text-xs ${analysisState.checkingCache ? 'text-primary font-medium' : 'text-muted-foreground'}`}>
+                        <div className={`flex items-center gap-2 text-xs ${analysisState.checkingCache ? 'text-primary-text font-medium' : 'text-muted-foreground'}`}>
                           <div className="relative w-7 h-7 flex items-center justify-center">
                             {analysisState.checkingCache ? (
                               <Loader2 className="w-4 h-4 animate-spin absolute" />
@@ -86,7 +86,7 @@ export function LabResultsTab({ lab }: LabResultsTabProps) {
                         </div>
 
                         {/* Data processing step */}
-                        <div className={`flex items-center gap-2 text-xs ${analysisState.processingData ? 'text-primary font-medium' : 'text-muted-foreground'}`}>
+                        <div className={`flex items-center gap-2 text-xs ${analysisState.processingData ? 'text-primary-text font-medium' : 'text-muted-foreground'}`}>
                           <div className="relative w-7 h-7 flex items-center justify-center">
                             {analysisState.processingData ? (
                               <Loader2 className="w-4 h-4 animate-spin absolute" />
@@ -105,7 +105,7 @@ export function LabResultsTab({ lab }: LabResultsTabProps) {
                         </div>
 
                         {/* AI insight generation step */}
-                        <div className={`flex items-center gap-2 text-xs ${analysisState.generatingAnalysis ? 'text-primary font-medium' : 'text-muted-foreground'}`}>
+                        <div className={`flex items-center gap-2 text-xs ${analysisState.generatingAnalysis ? 'text-primary-text font-medium' : 'text-muted-foreground'}`}>
                           <div className="relative w-7 h-7 flex items-center justify-center">
                             {analysisState.generatingAnalysis ? (
                               <Loader2 className="w-4 h-4 animate-spin absolute" />

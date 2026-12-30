@@ -184,7 +184,7 @@ export function NavBar() {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="h-9 w-9 p-0 rounded-full">
                 <Avatar className="h-9 w-9 border border-primary/10">
-                  <AvatarFallback className="bg-primary/5 text-primary">
+                  <AvatarFallback className="bg-primary/5 text-primary-text">
                     {user?.username.charAt(0).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>

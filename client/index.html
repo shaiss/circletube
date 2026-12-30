@@ -3,6 +3,24 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Pre-hydration palette: runs before first paint so there is no flash.
+      // Keep ids, key and fallback in sync with client/src/lib/palettes.ts (a jest test checks).
+      (function () {
+        try {
+          var ids = ["ink-copper", "linen-terracotta", "forest-clay", "ember-cool-gray", "ink-dark"];
+          var key = "circletube.palette";
+          var pick = null;
+          try { pick = window.localStorage.getItem(key); } catch (e) {}
+          if (ids.indexOf(pick) < 0) {
+            pick = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "ink-dark" : "ink-copper";
+          }
+          var root = document.documentElement;
+          root.setAttribute("data-palette", pick);
+          if (pick === "ink-dark") root.classList.add("dark");
+        } catch (e) {}
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
     <title>CircleTube</title>
   </head>

@@ -24,6 +24,8 @@ export default {
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",
+          // Text-safe variant of the primary (links, small text); fills keep `primary`.
+          text: "hsl(var(--primary-text))",
         },
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
@@ -51,8 +53,19 @@ export default {
           "4": "hsl(var(--chart-4))",
           "5": "hsl(var(--chart-5))",
         },
+        // Per-follower identity slots (ring color, and role-label text safe on its 16% tint).
+        follower: {
+          "1": "hsl(var(--follower-ring-1))",
+          "2": "hsl(var(--follower-ring-2))",
+          "3": "hsl(var(--follower-ring-3))",
+        },
+        flair: {
+          "1": "hsl(var(--flair-fg-1))",
+          "2": "hsl(var(--flair-fg-2))",
+          "3": "hsl(var(--flair-fg-3))",
+        },
         sidebar: {
-          DEFAULT: "hsl(var(--sidebar-background))",
+          DEFAULT: "hsl(var(--sidebar))",
           foreground: "hsl(var(--sidebar-foreground))",
           primary: "hsl(var(--sidebar-primary))",
           "primary-foreground": "hsl(var(--sidebar-primary-foreground))",

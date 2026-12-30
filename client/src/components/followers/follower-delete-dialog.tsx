@@ -38,7 +38,7 @@ export function FollowerDeleteDialog({ trigger, follower, onDelete, isDeleting }
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
             onClick={() => onDelete(follower.id)}
-            className="bg-destructive hover:bg-destructive/90"
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
             {isDeleting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
