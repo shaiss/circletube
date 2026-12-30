@@ -179,8 +179,8 @@ import * as React from "react";
 import fs from "fs";
 import path from "path";
 import { PaletteDialog, PalettePicker } from "../../../client/src/components/palette-picker";
-import { PaletteProvider } from "../../../client/src/hooks/use-palette";
-import { PALETTES, PALETTE_STORAGE_KEY } from "../../../client/src/lib/palettes";
+import { PaletteProvider, usePalette } from "../../../client/src/hooks/use-palette";
+import { PALETTES, PALETTE_STORAGE_KEY, writeStoredPalette } from "../../../client/src/lib/palettes";
 
 // The mocked modules above expose plain object trees instead of DOM elements.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -452,7 +452,7 @@ describe("palette picker: OS fallback", () => {
     expectPalette("linen-terracotta");
     expect(hint()).toContain("Currently Ink Dark");
     expect(deviceSwatch()).toBe("ink-dark");
-    expect(text(rt.tree)).toContain("Choose Follow device setting to match your device again.");
+    expect(text(rt.tree)).toContain("Your choice is saved in this browser.");
   });
 
   it.each(["profile", "menu"])("clears the saved choice from the %s and follows the OS again", (where) => {
@@ -572,6 +572,144 @@ describe("palette picker: cross-tab updates", () => {
     rt.unmount();
     expect(listeners.get("storage")?.size ?? 0).toBe(0);
     expect(mediaListeners.size).toBe(0);
+  });
+});
+
+describe("palette picker: storage failures", () => {
+  const FAILURE =
+    "This choice applies only until you reload the page because your browser didn't allow saving it.";
+  const statuses = () =>
+    all()
+      .filter((n) => n.props.role === "radiogroup")
+      .map((group) => {
+        const line = all().find((n) => n.type === "p" && n.props.id === group.props["aria-describedby"]);
+        return line;
+      });
+  const statusTexts = () => statuses().map((n) => text(n));
+
+  it("shows the default and saved messages", () => {
+    mount();
+    for (const n of statuses()) {
+      expect(text(n)).toBe(
+        "Following your device's light or dark setting. Choose a specific palette to keep using it in this browser.",
+      );
+      expect(n.props["aria-live"]).toBe("polite");
+    }
+    choose("forest-clay");
+    expect(statusTexts()).toEqual([
+      "Your choice is saved in this browser.",
+      "Your choice is saved in this browser.",
+    ]);
+  });
+
+  it.each(["profile", "menu"])("shows a failure and switches live when setItem throws (%s)", (where) => {
+    install({ [PALETTE_STORAGE_KEY]: "linen-terracotta" });
+    mount();
+    const setItem = jest.spyOn(g.window.localStorage, "setItem").mockImplementation(() => {
+      throw new Error("write failed");
+    });
+
+    const item = where === "menu" ? menuItems().find((n) => menuId(n) === "ink-dark") : radio("ink-dark");
+    act(() => item.props.onClick());
+
+    expect(setItem).toHaveBeenCalledWith(PALETTE_STORAGE_KEY, "ink-dark");
+    expectPalette("ink-dark");
+    expect(statusTexts()).toEqual([FAILURE, FAILURE]);
+    expect(data.get(PALETTE_STORAGE_KEY)).toBe("linen-terracotta");
+
+    // A later successful write clears the failure message.
+    setItem.mockRestore();
+    choose("forest-clay");
+    expectPalette("forest-clay");
+    expect(statusTexts()).toEqual([
+      "Your choice is saved in this browser.",
+      "Your choice is saved in this browser.",
+    ]);
+  });
+
+  it.each(["profile", "menu"])("shows a failure and follows the OS when removeItem throws (%s)", (where) => {
+    install({ [PALETTE_STORAGE_KEY]: "linen-terracotta" });
+    prefersDark = true;
+    mount();
+    const removeItem = jest.spyOn(g.window.localStorage, "removeItem").mockImplementation(() => {
+      throw new Error("clear failed");
+    });
+
+    const item = where === "menu" ? menuItems().find((n) => menuId(n) === "system") : radio("system");
+    act(() => item.props.onClick());
+
+    expect(removeItem).toHaveBeenCalledWith(PALETTE_STORAGE_KEY);
+    expectPalette("ink-dark", "system");
+    expect(statusTexts()).toEqual([FAILURE, FAILURE]);
+    expect(data.get(PALETTE_STORAGE_KEY)).toBe("linen-terracotta");
+
+    removeItem.mockRestore();
+    choose("system");
+    expectPalette("ink-dark", "system");
+    expect(statusTexts()[0]).toContain("Following your device");
+  });
+
+  it("clears the failure message when another tab changes the saved palette", () => {
+    mount();
+    jest.spyOn(g.window.localStorage, "setItem").mockImplementation(() => {
+      throw new Error("write failed");
+    });
+    choose("ink-dark");
+    expect(statusTexts()[0]).toBe(FAILURE);
+
+    data.set(PALETTE_STORAGE_KEY, "forest-clay");
+    storageEvent(PALETTE_STORAGE_KEY);
+    expectPalette("forest-clay");
+    expect(statusTexts()).toEqual([
+      "Your choice is saved in this browser.",
+      "Your choice is saved in this browser.",
+    ]);
+  });
+
+  it("reports success and failure when writing or clearing storage", () => {
+    const storage = g.window.localStorage;
+    expect(writeStoredPalette("forest-clay")).toBe(true);
+    expect(writeStoredPalette(null)).toBe(true);
+    expect(writeStoredPalette("forest-clay", null)).toBe(false);
+    jest.spyOn(storage, "setItem").mockImplementation(() => {
+      throw new Error("write failed");
+    });
+    jest.spyOn(storage, "removeItem").mockImplementation(() => {
+      throw new Error("clear failed");
+    });
+    expect(writeStoredPalette("forest-clay")).toBe(false);
+    expect(writeStoredPalette(null)).toBe(false);
+  });
+
+  it("exposes persistence results from the palette provider", () => {
+    let context: ReturnType<typeof usePalette> | undefined;
+    function Probe() {
+      context = usePalette();
+      return null;
+    }
+    rt.mount(
+      (React.createElement as Node)(
+        PaletteProvider,
+        null,
+        (React.createElement as Node)(Probe, null),
+      ),
+    );
+    act(() => expect(context!.setPalette("forest-clay")).toBe(true));
+    expect(context!.persistenceFailed).toBe(false);
+
+    jest.spyOn(g.window.localStorage, "setItem").mockImplementation(() => {
+      throw new Error("write failed");
+    });
+    jest.spyOn(g.window.localStorage, "removeItem").mockImplementation(() => {
+      throw new Error("clear failed");
+    });
+    act(() => expect(context!.setPalette("ink-dark")).toBe(false));
+    expect(context!.persistenceFailed).toBe(true);
+    expect(context!.palette).toBe("ink-dark");
+
+    act(() => expect(context!.resetPalette()).toBe(false));
+    expect(context!.persistenceFailed).toBe(true);
+    expect(context!.palette).toBe("ink-copper");
   });
 });
 

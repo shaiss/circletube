@@ -32,16 +32,19 @@ type PaletteContextType = {
   explicitPalette: PaletteId | null;
   /** The palette the OS color scheme would give right now. */
   devicePalette: PaletteId;
-  /** Pick a palette. An explicit pick always wins over the OS and is saved in localStorage. */
-  setPalette: (id: PaletteId) => void;
-  /** Forget the pick and follow the OS color scheme again. */
-  resetPalette: () => void;
+  /** True when the last choice could not be saved or cleared and lasts only until reload. */
+  persistenceFailed: boolean;
+  /** Pick a palette. An explicit pick always wins over the OS. Returns whether it was saved. */
+  setPalette: (id: PaletteId) => boolean;
+  /** Forget the pick and follow the OS color scheme again. Returns whether storage was cleared. */
+  resetPalette: () => boolean;
 };
 
 const PaletteContext = createContext<PaletteContextType | null>(null);
 
 export function PaletteProvider({ children }: { children: ReactNode }) {
   const [explicitPalette, setExplicit] = useState<PaletteId | null>(() => readStoredPalette());
+  const [persistenceFailed, setPersistenceFailed] = useState(false);
   const [prefersDark, setPrefersDark] = useState<boolean>(() => osPrefersDark());
 
   const palette = resolvePalette(explicitPalette, prefersDark);
@@ -65,25 +68,32 @@ export function PaletteProvider({ children }: { children: ReactNode }) {
   // Pick up a choice made in another tab.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === null || e.key === PALETTE_STORAGE_KEY) setExplicit(readStoredPalette());
+      if (e.key === null || e.key === PALETTE_STORAGE_KEY) {
+        setExplicit(readStoredPalette());
+        setPersistenceFailed(false);
+      }
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   const setPalette = useCallback((id: PaletteId) => {
-    writeStoredPalette(id);
+    const saved = writeStoredPalette(id);
     setExplicit(id);
+    setPersistenceFailed(!saved);
+    return saved;
   }, []);
 
   const resetPalette = useCallback(() => {
-    writeStoredPalette(null);
+    const cleared = writeStoredPalette(null);
     setExplicit(null);
+    setPersistenceFailed(!cleared);
+    return cleared;
   }, []);
 
   const value = useMemo(
-    () => ({ palette, explicitPalette, devicePalette, setPalette, resetPalette }),
-    [palette, explicitPalette, devicePalette, setPalette, resetPalette],
+    () => ({ palette, explicitPalette, devicePalette, persistenceFailed, setPalette, resetPalette }),
+    [palette, explicitPalette, devicePalette, persistenceFailed, setPalette, resetPalette],
   );
 
   return <PaletteContext.Provider value={value}>{children}</PaletteContext.Provider>;

@@ -41,7 +41,7 @@ type PickerOption = {
 };
 
 export function PalettePicker() {
-  const { explicitPalette, devicePalette, setPalette, resetPalette } = usePalette();
+  const { explicitPalette, devicePalette, persistenceFailed, setPalette, resetPalette } = usePalette();
   const descriptionId = useId();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const deviceLabel = PALETTES.find((p) => p.id === devicePalette)?.label;
@@ -83,10 +83,12 @@ export function PalettePicker() {
 
   return (
     <div className="space-y-4">
-      <p id={descriptionId} className="text-sm text-muted-foreground">
-        {explicitPalette === null
-          ? "Following your device's light or dark setting. Choose a specific palette to keep using it in this browser."
-          : "Your palette is saved in this browser. Choose Follow device setting to match your device again."}
+      <p id={descriptionId} className="text-sm text-muted-foreground" aria-live="polite">
+        {persistenceFailed
+          ? "This choice applies only until you reload the page because your browser didn't allow saving it."
+          : explicitPalette === null
+            ? "Following your device's light or dark setting. Choose a specific palette to keep using it in this browser."
+            : "Your choice is saved in this browser."}
       </p>
       <div
         role="radiogroup"
