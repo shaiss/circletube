@@ -13,6 +13,7 @@ import {
   applyPalette,
   readStoredPalette,
   resolvePalette,
+  systemPalette,
   writeStoredPalette,
 } from "@/lib/palettes";
 
@@ -29,6 +30,8 @@ type PaletteContextType = {
   palette: PaletteId;
   /** The user's explicit pick, or null while following the OS. */
   explicitPalette: PaletteId | null;
+  /** The palette the OS color scheme would give right now. */
+  devicePalette: PaletteId;
   /** Pick a palette. An explicit pick always wins over the OS and is saved in localStorage. */
   setPalette: (id: PaletteId) => void;
   /** Forget the pick and follow the OS color scheme again. */
@@ -42,6 +45,7 @@ export function PaletteProvider({ children }: { children: ReactNode }) {
   const [prefersDark, setPrefersDark] = useState<boolean>(() => osPrefersDark());
 
   const palette = resolvePalette(explicitPalette, prefersDark);
+  const devicePalette = systemPalette(prefersDark);
 
   // Keep <html> in step with the resolved palette. The inline script in index.html
   // already did this before first paint; this covers later changes.
@@ -78,8 +82,8 @@ export function PaletteProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ palette, explicitPalette, setPalette, resetPalette }),
-    [palette, explicitPalette, setPalette, resetPalette],
+    () => ({ palette, explicitPalette, devicePalette, setPalette, resetPalette }),
+    [palette, explicitPalette, devicePalette, setPalette, resetPalette],
   );
 
   return <PaletteContext.Provider value={value}>{children}</PaletteContext.Provider>;

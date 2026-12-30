@@ -1,7 +1,7 @@
 import { KeyboardEvent, RefObject, useId, useRef } from "react";
-import { Check, Palette as PaletteIcon } from "lucide-react";
+import { Check } from "lucide-react";
 import { usePalette } from "@/hooks/use-palette";
-import { PALETTES, PaletteId, systemPalette } from "@/lib/palettes";
+import { PALETTES, PaletteId } from "@/lib/palettes";
 import { cn } from "@/lib/utils";
 import {
   Dialog,
@@ -33,52 +33,60 @@ function PaletteSwatch({ id }: { id: PaletteId }) {
   );
 }
 
+type PickerOption = {
+  id: PaletteId | null;
+  key: string;
+  label: string;
+  preview: PaletteId;
+};
+
 export function PalettePicker() {
-  const { palette, explicitPalette, setPalette, resetPalette } = usePalette();
+  const { explicitPalette, devicePalette, setPalette, resetPalette } = usePalette();
   const descriptionId = useId();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const deviceLabel = PALETTES.find((p) => p.id === devicePalette)?.label;
+
+  const options: PickerOption[] = [
+    { id: null, key: "system", label: "Follow device setting", preview: devicePalette },
+    ...PALETTES.map((p) => ({ id: p.id, key: p.id, label: p.label, preview: p.id })),
+  ];
+
+  const choose = (option: PickerOption) => {
+    if (option.id === null) resetPalette();
+    else setPalette(option.id);
+  };
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     let next: number;
     switch (event.key) {
       case "ArrowRight":
       case "ArrowDown":
-        next = (index + 1) % PALETTES.length;
+        next = (index + 1) % options.length;
         break;
       case "ArrowLeft":
       case "ArrowUp":
-        next = (index - 1 + PALETTES.length) % PALETTES.length;
+        next = (index - 1 + options.length) % options.length;
         break;
       case "Home":
         next = 0;
         break;
       case "End":
-        next = PALETTES.length - 1;
+        next = options.length - 1;
         break;
       default:
         return;
     }
     event.preventDefault();
-    setPalette(PALETTES[next].id);
+    choose(options[next]);
     refs.current[next]?.focus();
-  };
-
-  const onReset = () => {
-    resetPalette();
-    const prefersDark =
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const next = systemPalette(prefersDark);
-    refs.current[PALETTES.findIndex((p) => p.id === next)]?.focus();
   };
 
   return (
     <div className="space-y-4">
       <p id={descriptionId} className="text-sm text-muted-foreground">
         {explicitPalette === null
-          ? "Following your device's light or dark setting. Choose a palette to save it in this browser."
-          : "Your choice is saved in this browser."}
+          ? "Following your device's light or dark setting. Choose a specific palette to keep using it in this browser."
+          : "Your palette is saved in this browser. Choose Follow device setting to match your device again."}
       </p>
       <div
         role="radiogroup"
@@ -86,11 +94,12 @@ export function PalettePicker() {
         aria-describedby={descriptionId}
         className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 sm:grid-cols-3"
       >
-        {PALETTES.map((p, index) => {
-          const selected = p.id === palette;
+        {options.map((p, index) => {
+          const selected = p.id === explicitPalette;
+          const hintId = `${descriptionId}-${p.key}`;
           return (
             <button
-              key={p.id}
+              key={p.key}
               ref={(el) => {
                 refs.current[index] = el;
               }}
@@ -98,9 +107,10 @@ export function PalettePicker() {
               role="radio"
               aria-checked={selected}
               aria-label={p.label}
+              aria-describedby={p.id === null ? hintId : undefined}
               tabIndex={selected ? 0 : -1}
-              data-testid={`palette-option-${p.id}`}
-              onClick={() => setPalette(p.id)}
+              data-testid={`palette-option-${p.key}`}
+              onClick={() => choose(p)}
               onKeyDown={(event) => onKeyDown(event, index)}
               className={cn(
                 "flex flex-col gap-2 rounded-lg border-2 p-3 text-left text-card-foreground transition-colors",
@@ -108,27 +118,20 @@ export function PalettePicker() {
                 FOCUS,
               )}
             >
-              <PaletteSwatch id={p.id} />
+              <PaletteSwatch id={p.preview} />
               <span className="flex w-full items-start justify-between gap-2 text-sm font-medium">
                 <span>{p.label}</span>
                 {selected && <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-primary-text" />}
               </span>
+              {p.id === null && (
+                <span id={hintId} className="text-xs text-muted-foreground">
+                  Currently {deviceLabel}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
-      {explicitPalette !== null && (
-        <button
-          type="button"
-          onClick={onReset}
-          className={cn(
-            "rounded-md border border-border bg-card px-3 py-2 text-sm font-medium text-card-foreground hover:bg-accent hover:text-accent-foreground",
-            FOCUS,
-          )}
-        >
-          Follow device setting
-        </button>
-      )}
     </div>
   );
 }

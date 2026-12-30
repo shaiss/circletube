@@ -337,21 +337,22 @@ function selected(): string[] {
     .filter((n) => n.props["aria-checked"])
     .map((n) => n.props["data-testid"].replace("palette-option-", ""));
 }
-function expectPalette(id: string) {
-  expect(selected()).toEqual([id]);
+function expectPalette(id: string, choice: string = id) {
+  expect(selected()).toEqual([choice]);
   expect(attrs["data-palette"]).toBe(id);
   expect(classes.has("dark")).toBe(id === "ink-dark");
-  expect(menuItems().filter((n) => n.props["aria-checked"]).map(menuId)).toEqual([id]);
-  expect(radios().filter((n) => n.props.tabIndex === 0)).toEqual([radio(id)]);
+  expect(menuItems().filter((n) => n.props["aria-checked"]).map(menuId)).toEqual([choice]);
+  expect(radios().filter((n) => n.props.tabIndex === 0)).toEqual([radio(choice)]);
+  expect(menuItems().filter((n) => n.props.tabIndex === 0).map(menuId)).toEqual([choice]);
 }
 
 describe("palette picker: storage read and write", () => {
-  it("renders five named radio options and the same five navigation choices", () => {
+  it("renders the device setting first, then five named palettes, on the profile and in navigation", () => {
     mount();
     const group = all().find((n) => n.props.role === "radiogroup");
     expect(group.props["aria-label"]).toBe("Color palette");
-    expect(radios().map((n) => n.props["aria-label"])).toEqual(PALETTES.map((p) => p.label));
-    expect(menuItems().map(menuId)).toEqual(PALETTES.map((p) => p.id));
+    expect(radios().map((n) => n.props["aria-label"])).toEqual(["Follow device setting", ...PALETTES.map((p) => p.label)]);
+    expect(menuItems().map(menuId)).toEqual(["system", ...PALETTES.map((p) => p.id)]);
     expect(radios().every((n) => n.props.type === "button")).toBe(true);
   });
 
@@ -401,27 +402,37 @@ describe("palette picker: storage read and write", () => {
     install({ [PALETTE_STORAGE_KEY]: "unknown" });
     prefersDark = true;
     mount();
-    expectPalette("ink-dark");
+    expectPalette("ink-dark", "system");
   });
 
   it("still switches live when browser storage is unavailable", () => {
     blocked = true;
     mount();
-    expectPalette("ink-copper");
+    expectPalette("ink-copper", "system");
     choose("ink-dark");
     expectPalette("ink-dark");
+    choose("system");
+    expectPalette("ink-copper", "system");
     expect(data.size).toBe(0);
   });
 });
 
 describe("palette picker: OS fallback", () => {
+  const hint = () => text(radio("system"));
+  const deviceSwatch = () =>
+    all(radio("system")).find((n) => n.props["data-palette-swatch"]).props["data-palette-swatch"];
+
   it.each([
-    [false, "ink-copper"],
-    [true, "ink-dark"],
-  ])("with dark OS=%s and no saved choice, shows %s and saves nothing", (dark, id) => {
+    [false, "ink-copper", "Ink & Copper"],
+    [true, "ink-dark", "Ink Dark"],
+  ])("with dark OS=%s and no saved choice, selects the device setting and shows %s", (dark, id, label) => {
     prefersDark = dark as boolean;
     mount();
-    expectPalette(id as string);
+    expectPalette(id as string, "system");
+    expect(radio("system").props["aria-checked"]).toBe(true);
+    expect(radio("system").props["aria-label"]).toBe("Follow device setting");
+    expect(hint()).toContain(`Currently ${label}`);
+    expect(deviceSwatch()).toBe(id);
     expect(data.size).toBe(0);
     expect(writes).toEqual([]);
     expect(text(rt.tree)).toContain("Following your device");
@@ -430,64 +441,94 @@ describe("palette picker: OS fallback", () => {
   it("follows live OS changes until the user picks", () => {
     mount();
     setOs(true);
-    expectPalette("ink-dark");
+    expectPalette("ink-dark", "system");
+    expect(hint()).toContain("Currently Ink Dark");
     setOs(false);
-    expectPalette("ink-copper");
+    expectPalette("ink-copper", "system");
     choose("linen-terracotta");
+    expect(radio("system")).toBeDefined();
+    expect(radio("system").props["aria-checked"]).toBe(false);
     setOs(true);
     expectPalette("linen-terracotta");
+    expect(hint()).toContain("Currently Ink Dark");
+    expect(deviceSwatch()).toBe("ink-dark");
+    expect(text(rt.tree)).toContain("Choose Follow device setting to match your device again.");
   });
 
   it.each(["profile", "menu"])("clears the saved choice from the %s and follows the OS again", (where) => {
     install({ [PALETTE_STORAGE_KEY]: "ember-cool-gray" });
     prefersDark = true;
     mount();
-    const scope = where === "menu" ? all(dialog()) : all(rt.tree[0]);
-    const reset = scope.find(
-      (n) => n.type === "button" && text(n) === "Follow device setting",
-    );
+    const list = where === "menu" ? menuItems() : radios();
+    const reset = list.find((n) => menuId(n) === "system");
     expect(reset).toBeDefined();
+    expect(reset.props.role).toBe("radio");
     act(() => reset.props.onClick());
     expect(data.has(PALETTE_STORAGE_KEY)).toBe(false);
-    expectPalette("ink-dark");
-    if (where === "profile") expect(rt.focused.props["data-testid"]).toBe("palette-option-ink-dark");
+    expect(writes).toEqual([[PALETTE_STORAGE_KEY, null]]);
+    expectPalette("ink-dark", "system");
     setOs(false);
-    expectPalette("ink-copper");
+    expectPalette("ink-copper", "system");
+  });
+
+  it("keeps the device setting selected when it is clicked again", () => {
+    mount();
+    choose("system");
+    expectPalette("ink-copper", "system");
+    expect(data.has(PALETTE_STORAGE_KEY)).toBe(false);
   });
 });
 
 describe("palette picker: keyboard", () => {
-  it("moves selection and focus with arrows, wrapping at both ends", () => {
+  it("moves selection and focus through all six options, wrapping at both ends", () => {
     mount();
-    expect(key("ink-copper", "ArrowRight")).toHaveBeenCalled();
-    expectPalette("linen-terracotta");
-    expect(rt.focused.props["aria-label"]).toBe("Linen & Terracotta");
+    const forward: Array<[string, string, string, string]> = [
+      ["system", "ArrowRight", "ink-copper", "ink-copper"],
+      ["ink-copper", "ArrowDown", "linen-terracotta", "linen-terracotta"],
+      ["linen-terracotta", "ArrowRight", "forest-clay", "forest-clay"],
+      ["forest-clay", "ArrowDown", "ember-cool-gray", "ember-cool-gray"],
+      ["ember-cool-gray", "ArrowRight", "ink-dark", "ink-dark"],
+      ["ink-dark", "ArrowDown", "ink-copper", "system"],
+    ];
+    for (const [from, k, id, choice] of forward) {
+      expect(key(from, k)).toHaveBeenCalled();
+      expectPalette(id, choice);
+      expect(rt.focused.props["data-testid"]).toBe(`palette-option-${choice}`);
+      expect(data.get(PALETTE_STORAGE_KEY) ?? null).toBe(choice === "system" ? null : choice);
+    }
 
-    key("linen-terracotta", "ArrowDown");
+    key("system", "ArrowLeft");
+    expectPalette("ink-dark");
+    key("ink-dark", "ArrowUp");
+    expectPalette("ember-cool-gray");
+    key("ember-cool-gray", "ArrowLeft");
     expectPalette("forest-clay");
-    key("forest-clay", "ArrowLeft");
+    key("forest-clay", "ArrowUp");
     expectPalette("linen-terracotta");
-    key("linen-terracotta", "ArrowUp");
+    key("linen-terracotta", "ArrowLeft");
     expectPalette("ink-copper");
     key("ink-copper", "ArrowUp");
-    expectPalette("ink-dark");
-    key("ink-dark", "ArrowRight");
-    expectPalette("ink-copper");
+    expectPalette("ink-copper", "system");
+    expect(rt.focused.props["aria-label"]).toBe("Follow device setting");
+    expect(data.has(PALETTE_STORAGE_KEY)).toBe(false);
   });
 
   it("supports Home and End and leaves other keys alone", () => {
+    prefersDark = true;
     mount();
-    key("ink-copper", "End");
+    key("system", "End");
     expectPalette("ink-dark");
     key("ink-dark", "Home");
-    expectPalette("ink-copper");
+    expectPalette("ink-dark", "system");
+    expect(rt.focused.props["data-testid"]).toBe("palette-option-system");
+    expect(data.has(PALETTE_STORAGE_KEY)).toBe(false);
     const before = writes.length;
-    expect(key("ink-copper", "Tab")).not.toHaveBeenCalled();
+    expect(key("system", "Tab")).not.toHaveBeenCalled();
     expect(writes.length).toBe(before);
   });
 
-  it("gives every picker and menu control a visible focus style", () => {
-    install({ [PALETTE_STORAGE_KEY]: "forest-clay" });
+  it.each([false, true])("gives every picker and menu control a visible focus style (explicit=%s)", (explicit) => {
+    if (explicit) install({ [PALETTE_STORAGE_KEY]: "forest-clay" });
     mount();
     const controls = all().filter(
       (n) => n.type === "button" || n.type === "dialog-button",
@@ -512,14 +553,14 @@ describe("palette picker: cross-tab updates", () => {
     mount();
     data.delete(PALETTE_STORAGE_KEY);
     storageEvent(PALETTE_STORAGE_KEY);
-    expectPalette("ink-dark");
+    expectPalette("ink-dark", "system");
 
     data.set(PALETTE_STORAGE_KEY, "linen-terracotta");
     storageEvent(PALETTE_STORAGE_KEY);
     expectPalette("linen-terracotta");
     data.clear();
     storageEvent(null);
-    expectPalette("ink-dark");
+    expectPalette("ink-dark", "system");
   });
 
   it("ignores other storage keys and removes listeners on unmount", () => {
