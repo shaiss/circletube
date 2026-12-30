@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { NavBar } from "@/components/nav-bar";
+import { PalettePicker } from "@/components/palette-picker";
 import { useToast } from "@/hooks/use-toast";
 import { useUpdateUserProfile } from "@/lib/mutations/user-mutations";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -158,6 +159,15 @@ export default function UserProfilePage() {
                   )}
                 </div>
               </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Appearance</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <PalettePicker />
             </CardContent>
           </Card>
         </div>
