@@ -6,6 +6,8 @@ import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { storage } from "./storage";
 import { registerUserSchema } from "@shared/schema";
+import { USER_USERNAME_LOWER_UNIQUE, USER_USERNAME_UNIQUE } from "@shared/clerk-users";
+import { errorChain } from "./errorLog";
 import { sanitizeUser, type PublicUser } from "./sanitizeUser";
 import { sessionStore } from "./sessionStore";
 import { resolveSessionSecret } from "./sessionSecret";
@@ -18,6 +20,13 @@ declare global {
 }
 
 const scryptAsync = promisify(scrypt);
+
+function isUsernameConflict(error: unknown): boolean {
+  return errorChain(error).some((item) =>
+    item.code === "23505" &&
+    (item.constraint === USER_USERNAME_LOWER_UNIQUE || item.constraint === USER_USERNAME_UNIQUE)
+  );
+}
 
 async function hashPassword(password: string) {
   const salt = randomBytes(16).toString("hex");
@@ -111,17 +120,26 @@ export async function setupAuth(app: Express) {
 
       const { username, password, avatarUrl, bio } = parsed.data;
 
-      const existingUser = await storage.getUserByUsername(username);
+      const existingUser = await storage.usernameExists(username);
       if (existingUser) {
         return res.status(400).json({ message: "Username already exists" });
       }
 
-      const user = await storage.createUser({
-        username,
-        password: await hashPassword(password),
-        ...(avatarUrl !== undefined ? { avatarUrl } : {}),
-        ...(bio !== undefined ? { bio } : {}),
-      });
+      const hashedPassword = await hashPassword(password);
+      let user: PublicUser;
+      try {
+        user = await storage.createUser({
+          username,
+          password: hashedPassword,
+          ...(avatarUrl !== undefined ? { avatarUrl } : {}),
+          ...(bio !== undefined ? { bio } : {}),
+        });
+      } catch (error) {
+        if (isUsernameConflict(error)) {
+          return res.status(400).json({ message: "Username already exists" });
+        }
+        throw error;
+      }
 
       const safeUser = sanitizeUser(user);
 

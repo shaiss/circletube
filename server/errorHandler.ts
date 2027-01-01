@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { STATUS_CODES } from "http";
+import { errorLogFields } from "./errorLog";
 
 type ErrorLike = {
   status?: unknown;
@@ -33,6 +34,6 @@ export function apiErrorHandler(err: any, _req: Request, res: Response, next: Ne
     return next(err);
   }
   const status = errorStatus(err);
-  console.error("Error handling request:", err);
+  console.error("Error handling request:", errorLogFields(err));
   res.status(status).json({ message: errorMessage(err, status) });
 }

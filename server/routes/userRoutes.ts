@@ -3,6 +3,7 @@ import { storage } from '../storage';
 import { requireAuth } from './middleware';
 import { User } from '@shared/schema';
 import { sanitizeUser } from '../sanitizeUser';
+import { errorLogFields } from '../errorLog';
 
 const router = Router();
 
@@ -30,7 +31,7 @@ router.patch('/profile', requireAuth, async (req, res) => {
     
     res.json(sanitizeUser(updatedUser));
   } catch (error) {
-    console.error("[API] Error updating user profile:", error);
+    console.error("[API] Error updating user profile:", errorLogFields(error));
     res.status(500).json({ message: "Failed to update user profile" });
   }
 });

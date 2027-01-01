@@ -23,9 +23,8 @@ function createSessionStore(): Store {
 
     return new PgStore({
       conString: databaseUrl,
-      // Creates the default "session" table on first use if missing.
-      // Schema: node_modules/connect-pg-simple/table.sql
-      createTableIfMissing: true,
+      // The "session" table is created by the owner-run database migration.
+      createTableIfMissing: false,
     });
   }
 

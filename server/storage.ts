@@ -16,12 +16,14 @@ import {
 import { eq, and, asc, or, desc, inArray, getTableColumns } from "drizzle-orm";
 import { db } from "./db";
 import type { PublicUser } from "./sanitizeUser";
+import { errorLogFields } from "./errorLog";
 import { defaultTomConfig } from "./config/default-ai-follower";
 import { sql } from 'drizzle-orm/sql';
 
 export interface IStorage {
   getUser(id: number): Promise<PublicUser | undefined>;
   getUserByUsername(username: string): Promise<PublicUser | undefined>;
+  usernameExists(username: string): Promise<boolean>;
   /** Only caller is the login strategy; the result must never be sent in a response. */
   getUserCredentials(username: string): Promise<UserCredentials | undefined>;
   createUser(user: InsertUser & Partial<Pick<User, "avatarUrl" | "bio">>): Promise<PublicUser>;
@@ -202,12 +204,22 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
+  async usernameExists(username: string): Promise<boolean> {
+    const [user] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(sql`lower(${users.username}) = lower(${username})`)
+      .limit(1);
+    return user !== undefined;
+  }
+
   async getUserCredentials(username: string): Promise<UserCredentials | undefined> {
     const [credentials] = await db
       .select({ id: users.id, password: users.password })
       .from(users)
       .where(eq(users.username, username));
-    return credentials;
+    if (!credentials || credentials.password === null) return undefined;
+    return { id: credentials.id, password: credentials.password };
   }
 
   async createUser(insertUser: InsertUser & Partial<Pick<User, "avatarUrl" | "bio">>): Promise<PublicUser> {
@@ -227,7 +239,7 @@ export class DatabaseStorage implements IStorage {
       console.log("[Storage] Updated user successfully");
       return updatedUser;
     } catch (error) {
-      console.error("[Storage] Error updating user:", error);
+      console.error("[Storage] Error updating user:", errorLogFields(error));
       throw error;
     }
   }
@@ -525,7 +537,7 @@ export class DatabaseStorage implements IStorage {
     updates: Partial<Pick<AiFollower, "name" | "personality" | "responsiveness" | "background" | "communicationStyle" | "tools">>
   ): Promise<AiFollower> {
     try {
-      console.log("[Storage] Updating AI follower:", id, "with:", updates);
+      console.log("[Storage] Updating AI follower:", id);
       const [updatedFollower] = (await db
         .update(ai_followers)
         .set(updates)
@@ -1039,7 +1051,7 @@ export class DatabaseStorage implements IStorage {
    * Update an existing follower relationship in a circle
    */
   async updateCircleFollowerRelationship(circleId: number, aiFollowerId: number, updates: Partial<CircleFollower>): Promise<CircleFollower> {
-    console.log("[Storage] Updating circle follower relationship:", circleId, aiFollowerId, updates);
+    console.log("[Storage] Updating circle follower relationship:", circleId, aiFollowerId);
     
     // Update the relationship
     const [updatedRelationship] = await db
@@ -1138,7 +1150,7 @@ export class DatabaseStorage implements IStorage {
   }
   
   async updatePost(postId: number, updates: Partial<Post>): Promise<Post> {
-    console.log(`[Storage] Updating post ${postId} with:`, updates);
+    console.log(`[Storage] Updating post ${postId}`);
     
     const [updatedPost] = (await db
       .update(posts)
@@ -1895,7 +1907,7 @@ export class DatabaseStorage implements IStorage {
   
   async updateLab(id: number, updates: Partial<Lab>): Promise<Lab> {
     try {
-      console.log("[Storage] Updating lab:", id, "with:", updates);
+      console.log("[Storage] Updating lab:", id);
       
       // Always update the updatedAt timestamp
       const updatesWithTimestamp = {

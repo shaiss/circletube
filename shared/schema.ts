@@ -1,17 +1,29 @@
-import { pgTable, text, serial, integer, boolean, timestamp, json } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, json, uniqueIndex, index, varchar } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 
 // Existing tables remain unchanged
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  password: text("password"),
   avatarUrl: text("avatar_url"),
   bio: text("bio"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+  clerkUserId: text("clerk_user_id").unique(),
+}, (table) => [
+  uniqueIndex("users_username_lower_unique").on(sql`lower(${table.username})`),
+]);
+
+// Used by connect-pg-simple. Created by the owner-run migration.
+export const session = pgTable("session", {
+  sid: varchar("sid").primaryKey(),
+  sess: json("sess").notNull(),
+  expire: timestamp("expire", { precision: 6, mode: "date" }).notNull(),
+}, (table) => [
+  index("IDX_session_expire").on(table.expire),
+]);
 
 // Update circles table to include visibility
 export const circles = pgTable("circles", {
@@ -256,6 +268,9 @@ export const circleInvitationsRelations = relations(circleInvitations, ({ one })
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
+}).extend({
+  // The password column is nullable, but existing login and registration still require one.
+  password: z.string(),
 });
 
 /**
