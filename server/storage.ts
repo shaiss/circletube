@@ -526,7 +526,7 @@ export class DatabaseStorage implements IStorage {
     updates: Partial<Pick<AiFollower, "name" | "personality" | "responsiveness" | "background" | "communicationStyle" | "tools">>
   ): Promise<AiFollower> {
     try {
-      console.log("[Storage] Updating AI follower:", id, "with:", updates);
+      console.log("[Storage] Updating AI follower:", id);
       const [updatedFollower] = (await db
         .update(ai_followers)
         .set(updates)
@@ -1040,7 +1040,7 @@ export class DatabaseStorage implements IStorage {
    * Update an existing follower relationship in a circle
    */
   async updateCircleFollowerRelationship(circleId: number, aiFollowerId: number, updates: Partial<CircleFollower>): Promise<CircleFollower> {
-    console.log("[Storage] Updating circle follower relationship:", circleId, aiFollowerId, updates);
+    console.log("[Storage] Updating circle follower relationship:", circleId, aiFollowerId);
     
     // Update the relationship
     const [updatedRelationship] = await db
@@ -1139,7 +1139,7 @@ export class DatabaseStorage implements IStorage {
   }
   
   async updatePost(postId: number, updates: Partial<Post>): Promise<Post> {
-    console.log(`[Storage] Updating post ${postId} with:`, updates);
+    console.log(`[Storage] Updating post ${postId}`);
     
     const [updatedPost] = (await db
       .update(posts)
@@ -1896,7 +1896,7 @@ export class DatabaseStorage implements IStorage {
   
   async updateLab(id: number, updates: Partial<Lab>): Promise<Lab> {
     try {
-      console.log("[Storage] Updating lab:", id, "with:", updates);
+      console.log("[Storage] Updating lab:", id);
       
       // Always update the updatedAt timestamp
       const updatesWithTimestamp = {
