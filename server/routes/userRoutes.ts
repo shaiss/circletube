@@ -3,6 +3,7 @@ import { storage } from '../storage';
 import { requireAuth } from './middleware';
 import { User } from '@shared/schema';
 import { sanitizeUser } from '../sanitizeUser';
+import { errorLogFields } from '../errorLog';
 
 const router = Router();
 
