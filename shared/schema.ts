@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, json, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, json, uniqueIndex, index, varchar } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { relations, sql } from "drizzle-orm";
@@ -14,6 +14,15 @@ export const users = pgTable("users", {
   clerkUserId: text("clerk_user_id").unique(),
 }, (table) => [
   uniqueIndex("users_username_lower_unique").on(sql`lower(${table.username})`),
+]);
+
+// Used by connect-pg-simple. Created by the owner-run migration.
+export const session = pgTable("session", {
+  sid: varchar("sid").primaryKey(),
+  sess: json("sess").notNull(),
+  expire: timestamp("expire", { precision: 6, mode: "date" }).notNull(),
+}, (table) => [
+  index("IDX_session_expire").on(table.expire),
 ]);
 
 // Update circles table to include visibility
