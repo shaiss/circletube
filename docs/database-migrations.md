@@ -1,25 +1,38 @@
 # Database migrations
 
-The database owner applies migrations by hand. The application, installation scripts, CI, and preview builds do not run them.
+Apply migrations by hand. The application, installation scripts, CI, and preview builds do not run them.
 
-Use `psql -v ON_ERROR_STOP=1 --single-transaction -f <file>` with a connection for the role that owns the tables, or a suitably privileged migration role, for each file. Stop the application, or otherwise prevent writes, while changing an existing database, and take a backup first.
+Use `psql -v ON_ERROR_STOP=1 --single-transaction -f <file>` for each file. Plan a maintenance window and stop the application before changing an existing database, and take a backup first. `0001` takes an `ACCESS EXCLUSIVE` lock on `users`, which blocks both reads and writes, so sign-in and other queries that read users wait until it finishes.
+
+## Roles
+
+- **Migration role** (`migration_role`): owns the application tables and sequences and has `CREATE` on schema `public`. Normally one role has both.
+  - `0001` changes the existing `users` table, so it must run as the owner of that table, a role that inherits the owner's privileges, or a superuser.
+  - `0000` and `0002` create tables, so they must run as a role with `CREATE` on schema `public`. Use the same migration role for all files so that it owns every table.
+- **Application login** (`app_role`): a separate role that can only read and write application data. It does not own tables or sequences and cannot create objects.
+
+Create the application login with SQL as a role administrator, without granting it any other roles:
+
+```sql
+CREATE ROLE app_role LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+```
+
+Set its password separately using psql's `\password` command. On Neon, roles created in the Console or through the API receive `neon_superuser`, so create `app_role` with SQL.
 
 ## New database
 
-Apply these files in order:
+As `migration_role`, apply these files in order:
 
 1. `migrations/0000_baseline.sql`
 2. `migrations/0001_add_clerk_user_id.sql`
 3. `migrations/0002_add_session_table.sql`
 
-Create these objects with a separate owner or migration role, then grant the application role access as described below. The application role must end up with read and write access only, without owning any tables or sequences.
+Then grant and verify the application login's access as described below.
 
 ## Existing database
 
 - **Never run `0000_baseline.sql` or `drizzle-kit migrate` (`drizzle migrate`) against an existing database.** Drizzle has no record of migrations that were applied by hand or of a schema created with `db:push`, so it would try to create the existing schema again.
 - Skip `0000_baseline.sql`. Apply only `0001_add_clerk_user_id.sql`, then `0002_add_session_table.sql` if needed.
-
-Run existing-schema migrations as the role that owns the existing tables, or as a suitably privileged migration role (a role with the owner's privileges, or a superuser). `ALTER TABLE` in 0001 requires this. If an earlier `db:push` ran as the application role, that role owns the tables it created.
 
 Check table ownership before applying migrations:
 
@@ -29,6 +42,8 @@ FROM pg_tables
 WHERE schemaname = 'public'
 ORDER BY tablename;
 ```
+
+Run the migrations as the role that owns these tables or as a suitably privileged migration role. If an earlier `db:push` ran as the application role, that role owns the tables it created; plan a transfer of their ownership to `migration_role`, including the related sequences. After transferring ownership, the new owner must re-run the grants below before the application restarts.
 
 `0001` is a single atomic block. It first checks for usernames that are equal when case is ignored. If it finds any, it stops before changing the schema and reports only the number of affected groups. It never merges or deletes accounts. If a previous run of an earlier version applied only part of `0001`, run the current file again; steps that already completed are left in place.
 
@@ -56,7 +71,7 @@ Run the search again to confirm that no duplicates remain, then retry `0001`.
 
 ## Session table
 
-Apply `0002_add_session_table.sql` before starting the application in production. The application no longer creates the `session` table itself.
+Apply `0002_add_session_table.sql` as the migration role before starting the application in production. This role needs `CREATE` on schema `public` to create the table. The application no longer creates the `session` table itself.
 
 Check whether the table already exists:
 
@@ -68,24 +83,80 @@ If it exists, **skip `0002`**, because running it fails when the `session` table
 
 ## Application role permissions
 
-As the database owner, replace `app_role` with the application role name and run:
+Run these grants as `migration_role`, the role that owns the tables and sequences. Replace the placeholder names with the actual role and database names.
+
+```sql
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_role;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_role;
+
+ALTER DEFAULT PRIVILEGES FOR ROLE migration_role IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE migration_role IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO app_role;
+```
+
+The default privileges cover tables and sequences that `migration_role` creates later. Rerun the table and sequence grants after transferring ownership to another role, before restarting the application; if the new owner differs from `migration_role`, set default privileges for that role as well.
+
+Only the owner of a database can grant access to that database, and only the owner of a schema can grant access to that schema. As `migration_role`, or as the respective owner if different, also run:
 
 ```sql
 GRANT CONNECT ON DATABASE app_database TO app_role;
 GRANT USAGE ON SCHEMA public TO app_role;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_role;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_role;
 ```
 
-Also replace `app_database`. On a fresh install, the application role must have only read and write access and must not own any tables or sequences. Do not grant it `CREATE` on the database or schema. If ownership checks on an existing database show that the application role owns tables, have the owner plan a transfer of that ownership to a dedicated migration role.
+## Verifying the application login
 
-To cover tables and sequences created later by the same owner:
+Not granting `CREATE` directly does not guarantee that the application login has only read and write access. It can also receive privileges through `PUBLIC` or membership in other roles.
+
+On PostgreSQL 14 and earlier, `PUBLIC` has `CREATE` on schema `public` by default. PostgreSQL 15 and later do not grant this by default, but databases upgraded from earlier versions can retain the old permission. Check:
 
 ```sql
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_role;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT USAGE, SELECT ON SEQUENCES TO app_role;
+SELECT has_schema_privilege('app_role','public','CREATE');
 ```
 
-Without default privileges, repeat the table and sequence grants after migrations that add tables or sequences.
+If this returns true, confirm that no other role or process depends on the shared permission. Make sure the migration role will still have `CREATE`, then have the owner of schema `public` run:
+
+```sql
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+```
+
+If the check is still true afterwards, look for a direct grant to `app_role` or a grant through another role.
+
+Before deploying, run the following queries:
+
+```sql
+SELECT rolname, rolsuper, rolcreaterole, rolcreatedb, rolreplication, rolbypassrls
+FROM pg_roles
+WHERE rolname = 'app_role';
+
+SELECT
+  has_database_privilege('app_role', 'app_database', 'CREATE') AS can_create_in_database,
+  has_schema_privilege('app_role', 'public', 'CREATE') AS can_create_in_public;
+
+SELECT r.rolname AS member_of
+FROM pg_roles r
+WHERE r.rolname <> 'app_role'
+  AND pg_has_role('app_role', r.oid, 'MEMBER')
+ORDER BY r.rolname;
+
+SELECT n.nspname, c.relname, c.relkind
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public'
+  AND c.relkind IN ('r', 'p', 'S', 'v', 'm')
+  AND c.relowner = (SELECT oid FROM pg_roles WHERE rolname = 'app_role')
+ORDER BY c.relname;
+```
+
+Every flag in the first query must be false, and both privileges in the second query must be false. The role-membership query should return no rows; in particular, the application login must not be a member of `migration_role`, a superuser, or any provider-defined administrative role. The last query should also return no rows, because the application login must not own application objects. Resolve any unexpected result and repeat these checks before starting the application.
+
+Finally, confirm that the application login can read and write the tables:
+
+```sql
+SELECT
+  has_table_privilege('app_role', 'public.users', 'SELECT') AS can_select,
+  has_table_privilege('app_role', 'public.users', 'INSERT') AS can_insert,
+  has_table_privilege('app_role', 'public.users', 'UPDATE') AS can_update,
+  has_table_privilege('app_role', 'public.users', 'DELETE') AS can_delete,
+  has_sequence_privilege('app_role', 'public.users_id_seq', 'USAGE') AS can_use_sequence;
+```
