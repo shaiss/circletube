@@ -35,7 +35,7 @@ npm ci
 cp .env.example .env   # then fill in values locally; never commit .env
                        # generate SESSION_SECRET with e.g. `openssl rand -hex 32`
 set -a; . ./.env; set +a   # export .env into this shell
-npm run db:push        # create/update tables from shared/schema.ts
+npm run db:push        # local development databases only: create/update tables from shared/schema.ts
 npm run dev            # http://localhost:5000 (API, WebSocket and Vite on one port)
 ```
 
@@ -47,7 +47,7 @@ npm run dev            # http://localhost:5000 (API, WebSocket and Vite on one p
 | `npm run build` | Vite builds the client to `dist/public`; esbuild bundles the server to `dist/index.js` |
 | `npm start` | Runs the production build (`NODE_ENV=production`) |
 | `npm run check` | TypeScript type check (`tsc`) |
-| `npm run db:push` | Push the Drizzle schema to `DATABASE_URL` |
+| `npm run db:push` | Push the Drizzle schema to `DATABASE_URL` (local development databases only; see [database migrations](docs/database-migrations.md)) |
 
 ## Environment variables
 

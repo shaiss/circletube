@@ -31,6 +31,7 @@ When explaining project functionality or giving examples:
 ## Special Considerations
 
 - **Database Operations:** Never recommend modifying database tables directly. Always use Drizzle ORM as described in documentation.
+  - Exception: An operator may apply reviewed, committed migration files by hand with `psql -f`, as described in `docs/database-migrations.md`.
 - **API Structure:** The RESTful API conventions are defined in `docs/agent_rules/api.md`.
 - **AI Follower Logic:** Detailed flow diagrams are available in `docs/agent_rules/flows.md` and `docs/agent_rules/ai-follower-response-logic.md`.
 
