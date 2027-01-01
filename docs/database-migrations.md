@@ -65,7 +65,7 @@ On Neon, `\password` is not supported because it sends a pre-hashed password. Fo
 neon roles reset-password <role_name> --project-id <project-id> --branch <branch-id>
 ```
 
-Wait for the reset and store only the new password in the appropriate secret store. Neon cannot reset a role through the Console, CLI, or API until it has a first password; use those methods for later changes. Disabling psql history does not affect server logging. Neon's `log_statement` defaults to `none`, but other server logging or auditing can record the password statement, so check these settings first. Neon's statement statistics can also retain the temporary password; a Neon administrator can clear them immediately afterward with `SELECT pg_stat_statements_reset();`.
+The CLI and API print the new password, so run them in an interactive terminal that is not recorded, and never in CI or any job whose output is logged. Wait for the reset. Store the `<app_role>` password only in the deployment secret store, as part of `DATABASE_URL`. Keep the `<migration_role>` and `neondb_owner` passwords only in an operator-only secret store that the application cannot read. Neon cannot reset a role through the Console, CLI, or API until it has a first password; use those methods for later changes. Disabling psql history does not affect server logging. Neon's `log_statement` defaults to `none`, but other server logging or auditing can record the password statement, so check these settings first. Neon's statement statistics can also retain the temporary password; a Neon administrator can clear them immediately afterward with `SELECT pg_stat_statements_reset();`.
 
 ## Apply the migrations
 
