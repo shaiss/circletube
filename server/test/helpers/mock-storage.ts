@@ -38,9 +38,12 @@ export class MockStorage implements IStorage {
   }
 
   // User methods
-  async createUser(userData: Omit<User, 'id' | 'clerkUserId'> & Partial<Pick<User, 'clerkUserId'>>): Promise<PublicUser> {
+  async createUser(userData: (Omit<User, 'id' | 'clerkUserId'> & Partial<Pick<User, 'clerkUserId'>>) | Parameters<IStorage['createUser']>[0]): Promise<PublicUser> {
     const newUser: User = {
       id: this.users.length + 1,
+      avatarUrl: null,
+      bio: null,
+      createdAt: new Date(),
       clerkUserId: null,
       ...userData
     };
