@@ -7,7 +7,7 @@ Use `psql -v ON_ERROR_STOP=1 --single-transaction -f <file>` for each file. Plan
 ## Roles
 
 - **Migration role** (`migration_role`): owns the application tables and sequences and has `CREATE` on schema `public`. Normally one role has both.
-  - `0001` changes the existing `users` table, so it must run as the owner of that table, a role that inherits the owner's privileges, or a superuser.
+  - `0001` changes the existing `users` table, so `migration_role` must own that table before running it.
   - `0000` and `0002` create tables, so they must run as a role with `CREATE` on schema `public`. Use the same migration role for all files so that it owns every table.
 - **Application login** (`app_role`): a separate role that can only read and write application data. It does not own tables or sequences and cannot create objects.
 
@@ -17,7 +17,52 @@ Create the application login with SQL as a role administrator, without granting 
 CREATE ROLE app_role LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 ```
 
-Set its password separately using psql's `\password app_role` command. On Neon, roles created in the Console or through the API receive `neon_superuser`, so create `app_role` with SQL.
+On standard PostgreSQL, set its password separately using psql's `\password app_role` command.
+
+On Neon, roles created in the Console or through the API receive `neon_superuser`, so create `app_role` with SQL. Neon does not support `\password`, which sends a pre-hashed password. Instead:
+
+1. While `app_role` is not yet used by the application, set a temporary password from psql, connected as the role that created `app_role`, with `ALTER ROLE app_role WITH PASSWORD '<temporary_password>';`, replacing the placeholder with a generated password of at least 60 bits of entropy. Do not use the Neon SQL Editor or save this statement to a file.
+2. Reset the password from the Neon Console (role menu, **Reset password**), the API, or `neon roles reset-password app_role`. Wait for the reset to finish, and store only the newly generated password in the deployment environment's secret store.
+
+The Neon Console, CLI, and API cannot reset the password of a role that has never had one. For later password changes, use one of those reset methods. The temporary password can remain in Neon's statement statistics; a Neon administrator can clear them with `SELECT pg_stat_statements_reset();`.
+
+## Table ownership
+
+`migration_role` must own every application table and sequence in schema `public`, including `session`. This is the only supported setup. Check ownership before applying migrations to an existing database, and again after all migrations and before running any grants:
+
+```sql
+SELECT c.relname, c.relkind, pg_get_userbyid(c.relowner) AS owner
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public'
+  AND c.relkind IN ('r', 'p', 'S', 'v', 'm')
+  AND pg_get_userbyid(c.relowner) <> 'migration_role'
+ORDER BY c.relname;
+```
+
+If the query returns no rows, continue. Otherwise, an earlier `db:push` or the application's former automatic creation of `session` may have left objects owned by another role. Transfer each listed object before continuing:
+
+```sql
+ALTER TABLE public.users OWNER TO migration_role;
+ALTER TABLE public.session OWNER TO migration_role;
+-- For a remaining sequence: ALTER SEQUENCE public.<sequence_name> OWNER TO migration_role;
+```
+
+Run transfers as a database administrator. A superuser can transfer any object. Any other administrator must have the current owner's privileges and must be able to `SET ROLE` to `migration_role`; `migration_role` must also have `CREATE` on schema `public`. On Neon, connect as the default owner role with `neon_superuser` privileges. On PostgreSQL 16 or later, if that administrator lacks these permissions, it can grant itself temporary membership, provided it has the `ADMIN` option on both roles:
+
+```sql
+GRANT previous_app_role TO admin_role WITH SET TRUE, INHERIT TRUE;
+GRANT migration_role TO admin_role WITH SET TRUE, INHERIT TRUE;
+```
+
+Replace `previous_app_role` with the owner reported by the query, and `admin_role` with the administrator's role. After the transfer, revoke only the temporary memberships you added:
+
+```sql
+REVOKE previous_app_role FROM admin_role;
+REVOKE migration_role FROM admin_role;
+```
+
+Do not grant either role to `app_role`. Changing the owner of a table also changes the owner of serial sequences linked to its columns. Repeat the ownership query and continue only when it returns no rows.
 
 ## New database
 
@@ -34,16 +79,7 @@ Then grant and verify the application login's access, and configure the applicat
 - **Never run `0000_baseline.sql` or `drizzle-kit migrate` (`drizzle migrate`) against an existing database.** Drizzle has no record of migrations that were applied by hand or of a schema created with `db:push`, so it would try to create the existing schema again.
 - Skip `0000_baseline.sql`. Apply only `0001_add_clerk_user_id.sql`, then `0002_add_session_table.sql` if needed.
 
-Check table ownership before applying migrations, including the `session` table if it already exists:
-
-```sql
-SELECT tablename, tableowner
-FROM pg_tables
-WHERE schemaname = 'public'
-ORDER BY (tablename = 'session') DESC, tablename;
-```
-
-Run the migrations as the role that owns these tables or as a suitably privileged migration role. If an earlier `db:push` ran as the application role, that role owns the tables it created; plan a transfer of their ownership to `migration_role`, including the related sequences. After transferring ownership, the new owner must re-run the grants below before the application restarts.
+Complete the ownership check and any transfers described in [Table ownership](#table-ownership), then run the migrations as `migration_role`. After transferring ownership, `migration_role` must run the grants below before the application restarts.
 
 `0001` is a single atomic block. It first checks for usernames that are equal when case is ignored. If it finds any, it stops before changing the schema and reports only the number of affected groups. It never merges or deletes accounts. If a previous run of an earlier version applied only part of `0001`, run the current file again; steps that already completed are left in place.
 
@@ -79,32 +115,11 @@ Check whether the table already exists:
 SELECT to_regclass('public.session');
 ```
 
-If it exists, **skip `0002`**, because running it fails when the `session` table is already present. The previous application login may have created and still own this table. Check its owner:
-
-```sql
-SELECT tablename, tableowner
-FROM pg_tables
-WHERE schemaname = 'public'
-  AND tablename = 'session';
-```
-
-If the owner is not `migration_role`, transfer ownership to `migration_role` before running the bulk grants, as the current owner or an administrator that can act as both roles:
-
-```sql
-ALTER TABLE public.session OWNER TO migration_role;
-```
-
-If ownership cannot be transferred, the current owner must instead grant `app_role` access to this table, as described in the next section. Finally, confirm that the existing table has `sid varchar NOT NULL` as its primary key, `sess json NOT NULL`, `expire timestamp(6) NOT NULL`, and an index on `expire`.
+If it exists, **skip `0002`**, because running it fails when the `session` table is already present. The previous application login may have created this table; it must be owned by `migration_role` as described in [Table ownership](#table-ownership). Confirm that the existing table has `sid varchar NOT NULL` as its primary key, `sess json NOT NULL`, `expire timestamp(6) NOT NULL`, and an index on `expire`.
 
 ## Application role permissions
 
-Before running the bulk grants, resolve any ownership differences noted above. Run these grants as `migration_role`, the role that owns the tables and sequences. Replace the placeholder names with the actual role and database names.
-
-`migration_role` cannot grant `app_role` access to tables it does not own; on PostgreSQL 17 the bulk grant fails with a permission error. Transfer those tables first, or have their own owner run the corresponding grant. For example, if `public.session` remains owned by another role, that owner runs:
-
-```sql
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.session TO app_role;
-```
+After completing all migrations, repeat the ownership query from [Table ownership](#table-ownership). Only when it returns no rows, run the following as `migration_role`. Replace the placeholder names with the actual role and database names.
 
 ```sql
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_role;
@@ -116,7 +131,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE migration_role IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO app_role;
 ```
 
-The default privileges cover tables and sequences that `migration_role` creates later. Rerun the table and sequence grants after transferring ownership to another role, before restarting the application; if the new owner differs from `migration_role`, set default privileges for that role as well.
+The default privileges cover tables and sequences that `migration_role` creates later. Run these grants after any ownership transfer and before restarting the application.
 
 Only the owner of a database can grant access to that database, and only the owner of a schema can grant access to that schema. As `migration_role`, or as the respective owner if different, also run:
 
