@@ -31,7 +31,7 @@ These settings verify the server certificate and hostname; `sslrootcert=system` 
 psql -X -W --no-readline "${ADMIN_DB:?}" -v ON_ERROR_STOP=1
 ```
 
-As `neondb_owner`, verify the database and login, then run these checks. Both checks must return no rows:
+As `neondb_owner`, verify the database and login, then run these checks. The first query must show the expected database and login; the other two must return no rows:
 
 ```sql
 SELECT current_database(), current_user;
@@ -241,11 +241,12 @@ postgresql://<app_role>:<password>@<neon-host>/neondb?sslmode=verify-full
 
 Use the `<app_role>` login and its reset password with either the pooled or direct Neon host of this database. Do not add `sslrootcert=system` to this URL; the application's Node.js drivers interpret it as a file path. Before starting, connect as `<app_role>` with an explicit psql connection string to that host and database and verify `SELECT current_database(), current_user;`. After starting the application, confirm that its database connections use `<app_role>`.
 
-Any later child branch, such as a preview, inherits the roles and their passwords. Before using that branch, reset both passwords on the child branch and store the new values only in that branch's secret store:
+Any later child branch, such as a preview, copies its parent's data as well as its roles and their passwords. Create preview branches only from a development branch that holds no production data, never from the production branch. Before using a child branch, reset the passwords of both application roles and of `neondb_owner` on that branch, and store the new values only in that branch's secret store:
 
 ```bash
 neon roles reset-password <migration_role> --project-id <project-id> --branch <child-branch-id>
 neon roles reset-password <app_role> --project-id <project-id> --branch <child-branch-id>
+neon roles reset-password neondb_owner --project-id <project-id> --branch <child-branch-id>
 ```
 
 ## Later schema changes
