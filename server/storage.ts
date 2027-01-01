@@ -16,12 +16,14 @@ import {
 import { eq, and, asc, or, desc, inArray, getTableColumns } from "drizzle-orm";
 import { db } from "./db";
 import type { PublicUser } from "./sanitizeUser";
+import { errorLogFields } from "./errorLog";
 import { defaultTomConfig } from "./config/default-ai-follower";
 import { sql } from 'drizzle-orm/sql';
 
 export interface IStorage {
   getUser(id: number): Promise<PublicUser | undefined>;
   getUserByUsername(username: string): Promise<PublicUser | undefined>;
+  usernameExists(username: string): Promise<boolean>;
   /** Only caller is the login strategy; the result must never be sent in a response. */
   getUserCredentials(username: string): Promise<UserCredentials | undefined>;
   createUser(user: InsertUser & Partial<Pick<User, "avatarUrl" | "bio">>): Promise<PublicUser>;
@@ -202,6 +204,15 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
+  async usernameExists(username: string): Promise<boolean> {
+    const [user] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(sql`lower(${users.username}) = lower(${username})`)
+      .limit(1);
+    return user !== undefined;
+  }
+
   async getUserCredentials(username: string): Promise<UserCredentials | undefined> {
     const [credentials] = await db
       .select({ id: users.id, password: users.password })
@@ -228,7 +239,7 @@ export class DatabaseStorage implements IStorage {
       console.log("[Storage] Updated user successfully");
       return updatedUser;
     } catch (error) {
-      console.error("[Storage] Error updating user:", error);
+      console.error("[Storage] Error updating user:", errorLogFields(error));
       throw error;
     }
   }

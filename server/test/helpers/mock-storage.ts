@@ -55,6 +55,10 @@ export class MockStorage implements IStorage {
     return this.users.find(user => user.id === id) || null;
   }
 
+  async usernameExists(username: string): Promise<boolean> {
+    return this.users.some(user => user.username.toLowerCase() === username.toLowerCase());
+  }
+
   async getUserByUsername(username: string): Promise<User | null> {
     return this.users.find(user => user.username === username) || null;
   }

@@ -12,6 +12,7 @@ const mockGetUser = jest.fn();
 jest.mock("../../storage", () => ({
   storage: {
     getUserByUsername: (...args: unknown[]) => mockGetUserByUsername(...args),
+    usernameExists: async (...args: unknown[]) => Boolean(await mockGetUserByUsername(...args)),
     createUser: (...args: unknown[]) => mockCreateUser(...args),
     getUser: (...args: unknown[]) => mockGetUser(...args),
   },

@@ -30,21 +30,7 @@ router.patch('/profile', requireAuth, async (req, res) => {
     
     res.json(sanitizeUser(updatedUser));
   } catch (error) {
-    const err = (typeof error === "object" && error !== null ? error : {}) as {
-      message?: unknown;
-      code?: unknown;
-      cause?: unknown;
-      params?: unknown;
-      query?: unknown;
-    };
-    const cause = (typeof err.cause === "object" && err.cause !== null ? err.cause : {}) as { code?: unknown };
-    const rawCode = err.code ?? cause.code;
-    const code = typeof rawCode === "string" || typeof rawCode === "number" ? rawCode : undefined;
-    const isQueryError = typeof err.query === "string" && "params" in err;
-    const message = isQueryError
-      ? "Database query failed"
-      : typeof err.message === "string" ? err.message : "Unknown error";
-    console.error("[API] Error updating user profile:", { message, code });
+    console.error("[API] Error updating user profile:", errorLogFields(error));
     res.status(500).json({ message: "Failed to update user profile" });
   }
 });
