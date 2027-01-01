@@ -18,6 +18,7 @@ export function createTestUser(overrides: Partial<User> = {}): User {
     avatarUrl: null,
     bio: null,
     createdAt: new Date(),
+    clerkUserId: null,
     ...overrides
   };
 }

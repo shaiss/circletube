@@ -207,7 +207,8 @@ export class DatabaseStorage implements IStorage {
       .select({ id: users.id, password: users.password })
       .from(users)
       .where(eq(users.username, username));
-    return credentials;
+    if (!credentials || credentials.password === null) return undefined;
+    return { id: credentials.id, password: credentials.password };
   }
 
   async createUser(insertUser: InsertUser & Partial<Pick<User, "avatarUrl" | "bio">>): Promise<PublicUser> {

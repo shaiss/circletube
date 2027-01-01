@@ -19,6 +19,7 @@ module.exports = {
     "<rootDir>/server/test/unit/mint-rate-limit-prune.test.ts",
     "<rootDir>/server/test/unit/session-scoped-queries.test.ts",
     "<rootDir>/server/test/unit/palette-contrast.test.ts",
+    "<rootDir>/server/test/unit/handles.test.ts",
   ],
   moduleNameMapper: {
     "^@shared/(.*)$": "<rootDir>/shared/$1",

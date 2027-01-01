@@ -4,7 +4,7 @@ import type { User } from "@shared/schema";
  * Public user fields safe to include in API responses.
  * `password?: never` makes assigning a full users row to PublicUser a type error.
  */
-export type PublicUser = Omit<User, "password"> & { password?: never };
+export type PublicUser = Omit<User, "password" | "clerkUserId"> & { password?: never; clerkUserId?: never };
 
 /** Field names that make up a PublicUser. */
 export const PUBLIC_USER_FIELDS = ["id", "username", "avatarUrl", "bio", "createdAt"] as const;
@@ -14,7 +14,7 @@ type RawRowIsNotPublic = User extends PublicUser ? false : true;
 const rawRowIsNotPublic: RawRowIsNotPublic = true;
 void rawRowIsNotPublic;
 
-type UserLike = Omit<User, "password"> & { password?: unknown };
+type UserLike = Omit<User, "password" | "clerkUserId"> & { password?: unknown; clerkUserId?: unknown };
 
 /**
  * Build a PublicUser from a users row (or an already-public user).
